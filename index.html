@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>⛓ Blockchain Visualizer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Nunito:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg:       #f5f0ff;
+    --bg2:      #ede8ff;
+    --bg3:      #e0d9ff;
+    --border:   #c4b5fd;
+    --accent:   #7c3aed;
+    --accent2:  #6d28d9;
+    --text:     #2e1065;
+    --text2:    #7c6fa0;
+    --valid:    #059669;
+    --invalid:  #dc2626;
+    --live:     #d97706;
+    --live-bg:  #fffbeb;
+    --card-ok:  #f0fff8;
+    --card-bad: #fff0f0;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--bg2);
+    border-bottom: 2px solid var(--border);
+    padding: 0 24px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-title { font-size: 1.3rem; font-weight: 800; color: var(--accent); }
+  .chain-status {
+    padding: 6px 16px;
+    border-radius: 50px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    transition: all 0.3s;
+  }
+  .chain-status.valid   { background: #d1fae5; color: var(--valid);   border: 2px solid var(--valid); }
+  .chain-status.invalid { background: #fee2e2; color: var(--invalid); border: 2px solid var(--invalid); }
+
+  /* ── LAYOUT ── */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── LEFT PANEL ── */
+  .left-panel {
+    width: 320px;
+    min-width: 300px;
+    background: var(--bg2);
+    border-right: 2px solid var(--border);
+    overflow-y: auto;
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .panel-title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent);
+    margin-top: 8px;
+    margin-bottom: 4px;
+  }
+  .panel-subtitle {
+    font-size: 0.75rem;
+    color: var(--live);
+    margin-bottom: 8px;
+  }
+
+  label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text2);
+    margin-top: 6px;
+    display: block;
+  }
+  input, select {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--bg3);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+    margin-top: 2px;
+  }
+  input:focus { border-color: var(--accent); }
+
+  /* ── LIVE HASH BOX ── */
+  .live-hash-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--live);
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .live-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--live);
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.4; transform: scale(1.3); }
+  }
+  .live-hash-box {
+    background: var(--live-bg);
+    border: 2px solid var(--live);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--live);
+    word-break: break-all;
+    line-height: 1.5;
+    min-height: 52px;
+    transition: all 0.15s;
+  }
+  .live-hash-box.changed {
+    background: #fef9c3;
+    border-color: #ca8a04;
+  }
+
+  /* ── BUTTONS ── */
+  .btn {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-danger  { background: var(--invalid); color: #fff; }
+  .btn-danger:hover  { background: #b91c1c; }
+  .btn-reset   { background: var(--bg3); color: var(--text2); border: 2px solid var(--border); }
+  .btn-reset:hover   { background: var(--border); }
+
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  /* ── CHAIN AREA ── */
+  .chain-area {
+    flex: 1;
+    overflow-x: auto;
+    overflow-y: auto;
+    padding: 20px;
+  }
+  .chain-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 14px;
+  }
+  .chain-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+    min-width: max-content;
+  }
+
+  /* ── BLOCK CARD ── */
+  .block-wrap {
+    display: flex;
+    align-items: center;
+  }
+  .block-card {
+    width: 260px;
+    border-radius: 14px;
+    padding: 2px;
+    transition: all 0.3s;
+  }
+  .block-card.valid   { background: var(--valid); }
+  .block-card.invalid { background: var(--invalid); box-shadow: 0 0 20px rgba(220,38,38,0.3); }
+  .block-card.preview { background: var(--live);   box-shadow: 0 0 20px rgba(217,119,6,0.3); }
+
+  .block-inner {
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .block-card.valid   .block-inner { background: var(--card-ok); }
+  .block-card.invalid .block-inner { background: var(--card-bad); }
+  .block-card.preview .block-inner { background: var(--live-bg); }
+
+  .block-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .block-title {
+    font-weight: 800;
+    font-size: 0.95rem;
+  }
+  .block-card.valid   .block-title { color: var(--valid); }
+  .block-card.invalid .block-title { color: var(--invalid); }
+  .block-card.preview .block-title { color: var(--live); }
+
+  .block-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 50px;
+    text-transform: uppercase;
+  }
+  .block-card.valid   .block-badge { background: #d1fae5; color: var(--valid); }
+  .block-card.invalid .block-badge { background: #fee2e2; color: var(--invalid); }
+  .block-card.preview .block-badge { background: #fef3c7; color: var(--live); animation: pulse 1s infinite; }
+
+  .block-divider { height: 1px; background: var(--border); margin: 8px 0; }
+
+  .field-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 3px;
+    align-items: flex-start;
+  }
+  .field-label {
+    font-size: 0.7rem;
+    color: var(--text2);
+    font-weight: 700;
+    width: 72px;
+    flex-shrink: 0;
+    padding-top: 1px;
+  }
+  .field-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text);
+    word-break: break-all;
+    font-weight: 600;
+  }
+
+  /* ── HASH DISPLAY ── */
+  .hash-section { margin-top: 8px; }
+  .hash-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 3px;
+  }
+  .hash-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    word-break: break-all;
+    line-height: 1.4;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-weight: 600;
+    transition: all 0.2s;
+  }
+  .block-card.valid   .hash-value { background: #d1fae5; color: var(--valid); }
+  .block-card.invalid .hash-value { background: #fee2e2; color: var(--invalid); }
+  .block-card.preview .hash-value { background: #fef3c7; color: var(--live); }
+
+  .hash-value.flash {
+    transform: scale(1.02);
+    box-shadow: 0 0 12px rgba(217,119,6,0.5);
+  }
+
+  /* ── ARROW ── */
+  .arrow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    color: var(--accent);
+    font-size: 1.4rem;
+    font-weight: 900;
+    min-width: 36px;
+  }
+  .arrow.broken { color: var(--invalid); }
+  .arrow.live   { color: var(--live); }
+
+  /* ── STATS ── */
+  .stats-box {
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+    color: var(--text2);
+    font-family: 'Share Tech Mono', monospace;
+    line-height: 1.8;
+    margin-top: 8px;
+  }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 24px;
+    border-radius: 50px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    z-index: 999;
+    display: none;
+    animation: fadeIn 0.3s;
+  }
+  .toast.show { display: block; }
+  .toast.ok   { background: #d1fae5; color: var(--valid);   border: 2px solid var(--valid); }
+  .toast.err  { background: #fee2e2; color: var(--invalid); border: 2px solid var(--invalid); }
+  @keyframes fadeIn { from { opacity:0; transform: translateX(-50%) translateY(-10px); } to { opacity:1; transform: translateX(-50%) translateY(0); } }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-title">⛓ Blockchain Visualizer — Live Hash Demo</div>
+  <div id="chainStatus" class="chain-status valid">✅ Chain Valid</div>
+</header>
+
+<!-- TOAST -->
+<div id="toast" class="toast"></div>
+
+<div class="main">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+
+    <div class="panel-title">✏️ Add New Block</div>
+    <div class="panel-subtitle">⚡ Type below — hash updates instantly!</div>
+
+    <label>👤 Sender</label>
+    <input id="sender" type="text" placeholder="e.g. Alice" oninput="onFormChange()"/>
+
+    <label>📨 Receiver</label>
+    <input id="receiver" type="text" placeholder="e.g. Bob" oninput="onFormChange()"/>
+
+    <label>💰 Amount (ETH)</label>
+    <input id="amount" type="text" placeholder="e.g. 1.5" oninput="onFormChange()"/>
+
+    <label>📝 Message</label>
+    <input id="message" type="text" placeholder="e.g. Payment for work" oninput="onFormChange()"/>
+
+    <!-- LIVE HASH BOX -->
+    <div class="live-hash-label">
+      <div class="live-dot"></div>
+      LIVE HASH PREVIEW (changes as you type)
+    </div>
+    <div class="live-hash-box" id="liveHashBox">
+      Start typing above to see live hash...
+    </div>
+
+    <button class="btn btn-primary" onclick="addBlock()">⛏ Mine &amp; Add Block to Chain</button>
+
+    <div class="divider"></div>
+
+    <!-- TAMPER -->
+    <div class="panel-title" style="color: var(--live);">💀 Tamper a Block</div>
+    <div class="panel-subtitle">Change data → watch hash break instantly</div>
+
+    <label>Block Index</label>
+    <input id="tamperIndex" type="number" value="1" min="1"/>
+
+    <label>New Message</label>
+    <input id="tamperMsg" type="text" value="HACKED DATA!"/>
+
+    <button class="btn btn-danger" onclick="tamperBlock()">💀 Tamper Block (Break Chain)</button>
+    <button class="btn btn-reset"  onclick="resetChain()">🔄 Reset Blockchain</button>
+
+    <div class="stats-box" id="statsBox">
+      Blocks: 1 | Valid: YES
+    </div>
+
+  </div>
+
+  <!-- CHAIN AREA -->
+  <div class="chain-area">
+    <div class="chain-title">BLOCKCHAIN — watch hash change as you type 👇</div>
+    <div class="chain-row" id="chainRow"></div>
+  </div>
+
+</div>
+
+<script>
+  const API = "http://localhost:5000/api";
+  let lastLiveHash = "";
+
+  // ── Load chain on start ──────────────────
+  async function loadChain() {
+    const r = await fetch(`${API}/chain`);
+    const d = await r.json();
+    renderChain(d.chain, d.valid, d.inv_idx);
+    updateStats(d.chain.length, d.valid);
+  }
+
+  // ── Called on every keystroke ────────────
+  async function onFormChange() {
+    const data = getFormData();
+    try {
+      const r = await fetch(`${API}/live_hash`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      const d = await r.json();
+      const h = d.hash;
+
+      // Flash if hash changed
+      const box = document.getElementById("liveHashBox");
+      if (h !== lastLiveHash) {
+        box.classList.add("changed");
+        setTimeout(() => box.classList.remove("changed"), 300);
+      }
+      lastLiveHash = h;
+
+      // Show in live box
+      box.textContent = h.slice(0,32) + "\n" + h.slice(32);
+
+      // Update preview block in chain
+      updatePreviewBlock(data, h);
+
+    } catch(e) {
+      document.getElementById("liveHashBox").textContent = "⚠️ Connect Python server!";
+    }
+  }
+
+  // ── Update only the preview block ────────
+  function updatePreviewBlock(data, hash) {
+    const preview = document.getElementById("previewBlock");
+    if (!preview) return;
+
+    // update fields
+    setPreviewField(preview, "sender",   data.sender   || "—");
+    setPreviewField(preview, "receiver", data.receiver || "—");
+    setPreviewField(preview, "amount",   (data.amount  || "0") + " ETH");
+    setPreviewField(preview, "message",  data.message  || "—");
+
+    // update hash with flash
+    const hv = preview.querySelector(".curr-hash");
+    if (hv) {
+      hv.textContent = hash.slice(0,32) + "\n" + hash.slice(32);
+      hv.classList.add("flash");
+      setTimeout(() => hv.classList.remove("flash"), 300);
+    }
+  }
+
+  function setPreviewField(card, key, val) {
+    const el = card.querySelector(`[data-field="${key}"]`);
+    if (el) el.textContent = val;
+  }
+
+  // ── Add block ────────────────────────────
+  async function addBlock() {
+    const data = getFormData();
+    if (!data.sender && !data.receiver && !data.message) {
+      showToast("Please fill in at least one field!", "err"); return;
+    }
+    try {
+      const r = await fetch(`${API}/add`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      const d = await r.json();
+      renderChain(d.chain, d.valid, d.inv_idx);
+      updateStats(d.chain.length, d.valid);
+      clearForm();
+      showToast(`✅ Block #${d.block.index} mined & added!`, "ok");
+    } catch(e) {
+      showToast("⚠️ Cannot connect to Python server!", "err");
+    }
+  }
+
+  // ── Tamper block ─────────────────────────
+  async function tamperBlock() {
+    const idx = parseInt(document.getElementById("tamperIndex").value);
+    const msg = document.getElementById("tamperMsg").value;
+    try {
+      const r = await fetch(`${API}/tamper`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ index: idx, message: msg })
+      });
+      const d = await r.json();
+      if (d.error) { showToast(d.error, "err"); return; }
+      renderChain(d.chain, d.valid, d.inv_idx);
+      updateStats(d.chain.length, d.valid);
+      showToast(`💀 Block #${idx} tampered! Chain broken at #${d.inv_idx}`, "err");
+    } catch(e) {
+      showToast("⚠️ Cannot connect to Python server!", "err");
+    }
+  }
+
+  // ── Reset ────────────────────────────────
+  async function resetChain() {
+    if (!confirm("Reset the entire blockchain?")) return;
+    const r = await fetch(`${API}/reset`, { method: "POST" });
+    const d = await r.json();
+    renderChain(d.chain, d.valid, d.inv_idx);
+    updateStats(d.chain.length, d.valid);
+    clearForm();
+    showToast("🔄 Blockchain reset!", "ok");
+  }
+
+  // ── Render full chain ────────────────────
+  function renderChain(chain, valid, invIdx) {
+    const row = document.getElementById("chainRow");
+    row.innerHTML = "";
+
+    chain.forEach((block, i) => {
+      const isValid = valid || i < invIdx;
+      const wrap    = document.createElement("div");
+      wrap.className = "block-wrap";
+
+      // arrow before (not first)
+      if (i > 0) {
+        const arr = document.createElement("div");
+        arr.className = `arrow ${isValid ? "" : "broken"}`;
+        arr.innerHTML = "⛓<br>──►";
+        wrap.appendChild(arr);
+      }
+
+      wrap.appendChild(makeBlockCard(block, isValid ? "valid" : "invalid"));
+      row.appendChild(wrap);
+    });
+
+    // add live preview block
+    const previewWrap = document.createElement("div");
+    previewWrap.className = "block-wrap";
+
+    const arr2 = document.createElement("div");
+    arr2.className = "arrow live";
+    arr2.innerHTML = "⛓<br>──►";
+    previewWrap.appendChild(arr2);
+
+    previewWrap.appendChild(makePreviewCard(chain.length));
+    row.appendChild(previewWrap);
+
+    // scroll to end
+    const area = document.querySelector(".chain-area");
+    area.scrollLeft = area.scrollWidth;
+
+    // update status
+    const st = document.getElementById("chainStatus");
+    if (valid) {
+      st.className = "chain-status valid";
+      st.textContent = "✅ Chain Valid";
+    } else {
+      st.className = "chain-status invalid";
+      st.textContent = `❌ Broken at Block #${invIdx}`;
+    }
+  }
+
+  // ── Make a confirmed block card ──────────
+  function makeBlockCard(block, type) {
+    const card = document.createElement("div");
+    card.className = `block-card ${type}`;
+    card.innerHTML = `
+      <div class="block-inner">
+        <div class="block-header">
+          <div class="block-title">
+            ${type==="valid"?"✅":"❌"} BLOCK #${block.index}
+            ${block.index===0?' <small style="font-size:0.7rem">[GENESIS]</small>':''}
+          </div>
+          <div class="block-badge">${type==="valid"?"VALID":"INVALID"}</div>
+        </div>
+        <div class="block-divider"></div>
+        <div class="field-row"><span class="field-label">🕐 Time</span>   <span class="field-value">${block.timestamp}</span></div>
+        <div class="field-row"><span class="field-label">👤 Sender</span>  <span class="field-value">${block.data.sender||"—"}</span></div>
+        <div class="field-row"><span class="field-label">📨 Receiver</span><span class="field-value">${block.data.receiver||"—"}</span></div>
+        <div class="field-row"><span class="field-label">💰 Amount</span>  <span class="field-value">${block.data.amount||"0"} ETH</span></div>
+        <div class="field-row"><span class="field-label">📝 Message</span> <span class="field-value">${block.data.message||"—"}</span></div>
+        <div class="field-row"><span class="field-label">🔢 Nonce</span>   <span class="field-value">${block.nonce}</span></div>
+        <div class="block-divider"></div>
+        <div class="hash-section">
+          <div class="hash-label">Prev Hash</div>
+          <div class="hash-value">${block.previous_hash.slice(0,32)}<br>${block.previous_hash.slice(32)}</div>
+        </div>
+        <div class="hash-section" style="margin-top:6px">
+          <div class="hash-label">⚡ Current Hash ← Watch This Change</div>
+          <div class="hash-value">${block.hash.slice(0,32)}<br>${block.hash.slice(32)}</div>
+        </div>
+      </div>`;
+    return card;
+  }
+
+  // ── Make preview (next) block card ───────
+  function makePreviewCard(nextIndex) {
+    const card = document.createElement("div");
+    card.className = "block-card preview";
+    card.id = "previewBlock";
+    card.innerHTML = `
+      <div class="block-inner">
+        <div class="block-header">
+          <div class="block-title">✏️ BLOCK #${nextIndex}</div>
+          <div class="block-badge">TYPING…</div>
+        </div>
+        <div class="block-divider"></div>
+        <div class="field-row"><span class="field-label">🕐 Time</span>    <span class="field-value">live…</span></div>
+        <div class="field-row"><span class="field-label">👤 Sender</span>   <span class="field-value" data-field="sender">—</span></div>
+        <div class="field-row"><span class="field-label">📨 Receiver</span> <span class="field-value" data-field="receiver">—</span></div>
+        <div class="field-row"><span class="field-label">💰 Amount</span>   <span class="field-value" data-field="amount">—</span></div>
+        <div class="field-row"><span class="field-label">📝 Message</span>  <span class="field-value" data-field="message">—</span></div>
+        <div class="field-row"><span class="field-label">🔢 Nonce</span>    <span class="field-value">pending…</span></div>
+        <div class="block-divider"></div>
+        <div class="hash-section">
+          <div class="hash-label">Prev Hash</div>
+          <div class="hash-value">linked to previous block…</div>
+        </div>
+        <div class="hash-section" style="margin-top:6px">
+          <div class="hash-label">⚡ Current Hash ← CHANGES AS YOU TYPE!</div>
+          <div class="hash-value curr-hash">${lastLiveHash ? lastLiveHash.slice(0,32)+"\n"+lastLiveHash.slice(32) : "type above to see live hash…"}</div>
+        </div>
+      </div>`;
+    return card;
+  }
+
+  // ── Helpers ──────────────────────────────
+  function getFormData() {
+    return {
+      sender:   document.getElementById("sender").value,
+      receiver: document.getElementById("receiver").value,
+      amount:   document.getElementById("amount").value,
+      message:  document.getElementById("message").value,
+    };
+  }
+
+  function clearForm() {
+    ["sender","receiver","amount","message"].forEach(id => {
+      document.getElementById(id).value = "";
+    });
+    document.getElementById("liveHashBox").textContent = "Start typing above to see live hash...";
+    lastLiveHash = "";
+  }
+
+  function updateStats(length, valid) {
+    document.getElementById("statsBox").innerHTML =
+      `Blocks &nbsp;: ${length}<br>` +
+      `Difficulty: 2<br>` +
+      `Valid &nbsp;&nbsp;: ${valid ? "YES ✅" : "NO ❌"}`;
+  }
+
+  function showToast(msg, type) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.className = `toast ${type} show`;
+    setTimeout(() => t.classList.remove("show"), 3000);
+  }
+
+  // Start
+  loadChain();
+</script>
+</body>
+</html>
